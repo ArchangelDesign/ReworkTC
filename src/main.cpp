@@ -115,5 +115,12 @@ void loop() {
   
   pid_compute();  // Compute PID output
   pid_update_ssr();  // Update SSR state based on time-proportional control
-  delay(250);  // Give MAX6675 time to convert
+  // Adaptive delay: MAX6675 needs ~200ms for conversion.
+  // For short SSR periods, use a shorter delay to ensure proper
+  // time-proportional control granularity (avoid missing ON/OFF windows).
+  #if SSR_PERIOD_MS < 800
+  delay(200);
+  #else
+  delay(250);
+  #endif
 }

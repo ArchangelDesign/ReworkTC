@@ -51,6 +51,10 @@
 #define PID_MAX_OUTPUT 180  // Maximum PID output value for scaling
 #endif
 
+#ifndef INVERT_OUTPUT
+#define INVERT_OUTPUT 0  // Set to 1 to invert output: HIGH = OFF, LOW = ON
+#endif
+
 extern int16_t current_temperature_celsius;
 
 #ifdef ESP32
@@ -164,7 +168,8 @@ void pid_init() {
   
   pinMode(PID_OUTPUT_PIN, OUTPUT);
   pinMode(HEATER_LED_PIN, OUTPUT);
-  digitalWrite(PID_OUTPUT_PIN, LOW);
+  // With INVERT_OUTPUT, HIGH = OFF, so init to HIGH (load off)
+  digitalWrite(PID_OUTPUT_PIN, INVERT_OUTPUT ? HIGH : LOW);
   digitalWrite(HEATER_LED_PIN, LOW);
   
   pid_integral = 0.0;
@@ -179,10 +184,10 @@ void pid_update_ssr() {
   unsigned long now = millis();
   unsigned long elapsed = now - ssr_cycle_start;
   
-  if (elapsed >= SSR_PERIOD_MS) {
-    // Start new cycle
-    ssr_cycle_start = now;
-    elapsed = 0;
+  // Advance cycle(s) while preserving phase (prevents phase loss on wrap)
+  while (elapsed >= SSR_PERIOD_MS) {
+    ssr_cycle_start += SSR_PERIOD_MS;
+    elapsed = now - ssr_cycle_start;
   }
   
   // Calculate on-time for this cycle
@@ -193,7 +198,8 @@ void pid_update_ssr() {
   
   if (new_state != ssr_state) {
     ssr_state = new_state;
-    digitalWrite(PID_OUTPUT_PIN, ssr_state ? HIGH : LOW);
+    // INVERT_OUTPUT: HIGH signal turns load OFF, LOW turns load ON
+    digitalWrite(PID_OUTPUT_PIN, ssr_state ? (INVERT_OUTPUT ? LOW : HIGH) : (INVERT_OUTPUT ? HIGH : LOW));
     digitalWrite(HEATER_LED_PIN, ssr_state ? HIGH : LOW);
   }
 }
