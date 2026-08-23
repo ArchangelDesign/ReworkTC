@@ -42,6 +42,9 @@ extern int16_t current_temperature_celsius;
 extern bool pid_autotune_active;
 extern bool hold_power;
 extern uint8_t max_power_limit;
+extern bool temperature_bridge_active;
+extern int16_t bridged_temperature_celsius;
+extern bool bridge_temperature_received;
 
 extern void pid_save_settings();
 
@@ -144,6 +147,50 @@ void bt_process_commands() {
     }
 #endif
   }
+  else if (strncmp(command, "TBRDG:", 6) == 0) {
+    // Command: TBRDG:ON / TBRDG:OFF (temperature bridge mode)
+    if (strcmp(command + 6, "ON") == 0) {
+      temperature_bridge_active = true;
+      if (!bridge_temperature_received) {
+        // Seed with the last known temperature so the PID doesn't see 0°C
+        // before the first BRT report arrives.
+        bridged_temperature_celsius = current_temperature_celsius;
+      }
+      current_temperature_celsius = bridged_temperature_celsius;
+      output->println(F("OK Temperature bridge ON"));
+#if BT_ENABLED==1
+      if (from_bt) {
+        Serial.println(F("BT: Temperature bridge enabled"));
+      }
+#endif
+    } else if (strcmp(command + 6, "OFF") == 0) {
+      temperature_bridge_active = false;
+      bridge_temperature_received = false;
+      output->println(F("OK Temperature bridge OFF"));
+#if BT_ENABLED==1
+      if (from_bt) {
+        Serial.println(F("BT: Temperature bridge disabled"));
+      }
+#endif
+    } else {
+      output->println(F("ERROR Use TBRDG:ON or TBRDG:OFF"));
+    }
+  }
+  else if (strncmp(command, "BRT:", 4) == 0) {
+    // Command: BRT:<temp> (host-reported temperature in bridge mode)
+    int value = atoi(command + 4);
+    if (value >= 0 && value <= 400) {
+      bridged_temperature_celsius = (int16_t)value;
+      bridge_temperature_received = true;
+      if (temperature_bridge_active) {
+        current_temperature_celsius = (int16_t)value;
+      }
+      output->print(F("OK Bridge temperature="));
+      output->println(value);
+    } else {
+      output->println(F("ERROR Invalid bridge temperature (0-400)"));
+    }
+  }
   else if (strcmp(command, "STATUS") == 0) {
     // Command: STATUS (request current status)
     output->print(F("SETPOINT:"));
@@ -166,6 +213,8 @@ void bt_process_commands() {
     output->print(max_power_limit);
     output->print(F(" VERSION:"));
     output->print(REWORKTC_VERSION);
+    output->print(F(" BRIDGE:"));
+    output->print(temperature_bridge_active ? "1" : "0");
     output->print(F(" AT:"));
     output->println(pid_autotune_active ? F("ACTIVE") : F("INACTIVE"));
   }
@@ -226,6 +275,8 @@ void bt_process_commands() {
     output->println(F("  MAXPOWER:<val>  - Set max power limit 0-100% [auto-saves]"));
     output->println(F("  POWER:<val>     - Manual power override 0-100%"));
     output->println(F("  RELEASE         - Release manual power control"));
+    output->println(F("  TBRDG:ON|OFF    - Enable/disable temperature bridge mode"));
+    output->println(F("  BRT:<temp>      - Host-reported temperature in bridge mode"));
     output->println(F("  TUNE            - Start PID auto-tune (requires setpoint)"));
     output->println(F("  HELP            - Show this help"));
   }

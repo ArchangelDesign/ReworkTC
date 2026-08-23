@@ -7,6 +7,7 @@ A versatile PID temperature controller designed for soldering rework stations, r
 - **PID Temperature Control**: Precise temperature regulation with tunable PID parameters (Kp, Ki, Kd)
 - **Auto-Tune**: Automatic PID parameter optimization using relay-feedback method
 - **Power Control**: Configurable maximum power limit and manual power override for safety and testing
+- **Temperature Bridge Mode**: Host-driven temperature input for bridged/multi-device setups (thermocouple ignored)
 - **MAX6675 Thermocouple Interface**: Accurate temperature readings up to 1024°C
 - **Multiple Board Support**: ESP32 (full features), Arduino Uno, or Arduino Nano
 - **OLED Display**: Real-time temperature, power percentage, and status display (ESP32)
@@ -185,6 +186,9 @@ Commands are case-sensitive and end with newline (`\n`).
 | `POWER:<value>` | Manual power override (0-100%) | `POWER:50` |
 | `RELEASE` | Release manual power control | `RELEASE` |
 | `MAXPOWER:<value>` | Set maximum power limit (saved) | `MAXPOWER:80` |
+| `TBRDG:ON` | Enable temperature bridge mode | `TBRDG:ON` |
+| `TBRDG:OFF` | Disable temperature bridge mode | `TBRDG:OFF` |
+| `BRT:<temp>` | Host-reported temperature in bridge mode | `BRT:75` |
 | `HELP` | Show command list | `HELP` |
 
 OK Setpoint=120 (saved)
@@ -210,7 +214,7 @@ ON
 OK PID=ON
 
 STATUS
-SETPOINT:120 ENABLED:1 TEMP:119.8 POWER:28 MAX_POWER:80 HOLD:0 KP:12.34 KI:0.67 KD:45.21 MAX_POWER:100 VERSION:1.0 AT:0
+SETPOINT:120 ENABLED:1 TEMP:119.8 POWER:28 MAX_POWER:80 HOLD:0 KP:12.34 KI:0.67 KD:45.21 MAX_POWER:100 VERSION:1.4 BRIDGE:0 AT:0
 
 #### Power Control Features
 
@@ -242,6 +246,31 @@ OK Power set to 50% (manual override)
 
 RELEASE
 OK Power control released to PID
+```
+
+#### Temperature Bridge Mode
+
+Temperature bridge mode lets the host machine supply the temperature instead of the onboard thermocouple. This is used when two controllers are bridged together, so one unit's measured temperature drives the other.
+
+- `TBRDG:ON` - Enable temperature bridge. The device stops reading the thermocouple (whether connected or not) and uses the temperature reported by the host.
+- `TBRDG:OFF` - Disable temperature bridge. The device resumes reading the thermocouple and operates normally.
+- `BRT:<temp>` - Host-reported temperature (0-400°C). The host should send this every second while bridged.
+
+While bridged, the `STATUS` response includes `BRIDGE:1`; otherwise it includes `BRIDGE:0`.
+
+**Example:**
+```
+TBRDG:ON
+OK Temperature bridge ON
+
+BRT:75
+OK Bridge temperature=75
+
+STATUS
+SETPOINT:120 ENABLED:1 TEMP:75.0 POWER:28 BRIDGE:1 ...
+
+TBRDG:OFF
+OK Temperature bridge OFF
 ```
 
 #### Automatic Tuning (Recommended)

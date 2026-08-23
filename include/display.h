@@ -66,6 +66,7 @@ extern float pid_kp;
 extern float pid_ki;
 extern float pid_kd;
 extern bool hold_power;
+extern bool temperature_bridge_active;
 
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
@@ -163,8 +164,12 @@ void display_status(float temperature, int pid_current_power, bool pid_enabled, 
     display.setCursor(0, 54);
     display.println(setpointStr);
   }
+  if (temperature_bridge_active) {
+    display.setCursor(60, 54);
+    display.println("BRDG");
+  }
   if (hold_power) {
-    display.setCursor(80, 54);
+    display.setCursor(95, 54);
     display.println("HOLD");
   }
 }

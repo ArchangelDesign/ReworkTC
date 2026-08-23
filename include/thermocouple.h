@@ -43,6 +43,13 @@
 
 int16_t current_temperature_celsius = 0;
 
+// Temperature bridge mode:
+// When active, the device ignores the thermocouple (connected or not) and
+// uses the temperature reported by the host machine via the BRT:<temp> command.
+bool temperature_bridge_active = false;
+int16_t bridged_temperature_celsius = 0;
+bool bridge_temperature_received = false;  // True once the host has sent BRT at least once
+
 MAX6675 thermocouple(MAX6675_CLK, MAX6675_CS, MAX6675_DO);
 
 void thermocouple_init() {
@@ -61,6 +68,11 @@ void thermocouple_init() {
 }
 
 float thermocouple_read_temperature() {
+  if (temperature_bridge_active) {
+    // Bridge mode: use the host-reported temperature, ignore the thermocouple.
+    current_temperature_celsius = bridged_temperature_celsius;
+    return (float)bridged_temperature_celsius;
+  }
   return current_temperature_celsius = thermocouple.readCelsius();
 
   // manual read fallback (if MAX6675 library is not used)

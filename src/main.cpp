@@ -23,7 +23,7 @@
  * SOFTWARE.
  */
 
-#define REWORKTC_VERSION "1.3.2" 
+#define REWORKTC_VERSION "1.4.0" 
 
 #include <Arduino.h>
 
