@@ -185,7 +185,7 @@ void bt_process_commands() {
       if (temperature_bridge_active) {
         current_temperature_celsius = (int16_t)value;
       }
-      output->print(F("OK Bridge temperature="));
+      output->print(F("OK "));
       output->println(value);
     } else {
       output->println(F("ERROR Invalid bridge temperature (0-400)"));

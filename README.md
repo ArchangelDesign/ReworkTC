@@ -26,6 +26,12 @@ A versatile PID temperature controller designed for soldering rework stations, r
 - **Features**: Display, Bluetooth, persistent settings, all commands
 - **Environment**: `heltec_wifi_kit_32`
 
+#### IdeaSpark ESP8266 (Display, no Bluetooth)
+- **Board**: IdeaSpark ESP8266 (ESP-12E) with onboard 0.95" I2C OLED
+- **Features**: Display, serial control, persistent settings (Bluetooth is ESP32-only)
+- **Environment**: `ideaspark_esp8266_oled`
+- **Wiring**: `D0` → MAX6675 SO (GPIO16), `D1` → MAX6675 CLK (GPIO5), `D2` → MAX6675 CS (GPIO4), `D7` → SSR (GPIO13), `D4` → status LED (GPIO2), `D5`/`D6` → OLED SDA/SCL (GPIO14/GPIO12)
+
 #### Arduino Uno (Recommended for Production)
 - **Board**: Arduino Uno (ATmega328P)
 - **Features**: Serial control, persistent EEPROM settings, reliable USB (ATmega16U2/FTDI)

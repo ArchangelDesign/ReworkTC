@@ -55,12 +55,16 @@
 #define INVERT_OUTPUT 0  // Set to 1 to invert output: HIGH = OFF, LOW = ON
 #endif
 
+#ifndef HEATER_LED_INVERTED
+#define HEATER_LED_INVERTED 0  // Set to 1 for active-low LEDs (ESP8266 onboard LED)
+#endif
+
 extern int16_t current_temperature_celsius;
 
 #ifdef ESP32
 Preferences pid_prefs;
 #else
-// EEPROM addresses for AVR
+// EEPROM addresses for AVR/ESP8266
 #define EEPROM_KP_ADDR 0
 #define EEPROM_KI_ADDR 4
 #define EEPROM_KD_ADDR 8
@@ -68,6 +72,15 @@ Preferences pid_prefs;
 #define EEPROM_MAGIC_ADDR 14
 #define EEPROM_MAX_POWER_ADDR 15
 #define EEPROM_MAGIC_VALUE 0xAB  // Magic byte to detect if EEPROM is initialized
+#ifdef ESP8266
+#define EEPROM_SIZE 64  // ESP8266 emulates EEPROM in flash; begin() reserves the buffer
+// ESP8266 EEPROM emulation needs begin() before access and commit() after writes
+#define EEPROM_BEGIN() EEPROM.begin(EEPROM_SIZE)
+#define EEPROM_COMMIT() EEPROM.commit()
+#else
+#define EEPROM_BEGIN()
+#define EEPROM_COMMIT()
+#endif
 #endif
 
 int16_t pid_setpoint = 37;
@@ -113,12 +126,14 @@ void pid_save_settings() {
   pid_prefs.end();
 #else
   // AVR EEPROM implementation
+  EEPROM_BEGIN();
   EEPROM.put(EEPROM_KP_ADDR, pid_kp);
   EEPROM.put(EEPROM_KI_ADDR, pid_ki);
   EEPROM.put(EEPROM_KD_ADDR, pid_kd);
   EEPROM.put(EEPROM_SETPOINT_ADDR, pid_setpoint);
   EEPROM.write(EEPROM_MAX_POWER_ADDR, max_power_limit);
   EEPROM.write(EEPROM_MAGIC_ADDR, EEPROM_MAGIC_VALUE);
+  EEPROM_COMMIT();
 #endif
 }
 
@@ -132,7 +147,8 @@ void pid_load_settings() {
   max_power_limit = pid_prefs.getUChar("maxpower", 100);
   pid_prefs.end();
 #else
-  // AVR EEPROM implementation - check if initialized
+  // AVR/ESP8266 EEPROM implementation - check if initialized
+  EEPROM_BEGIN();
   if (EEPROM.read(EEPROM_MAGIC_ADDR) == EEPROM_MAGIC_VALUE) {
     EEPROM.get(EEPROM_KP_ADDR, pid_kp);
     EEPROM.get(EEPROM_KI_ADDR, pid_ki);
@@ -159,7 +175,7 @@ void pid_init() {
   pinMode(HEATER_LED_PIN, OUTPUT);
   // With INVERT_OUTPUT, HIGH = OFF, so init to HIGH (load off)
   digitalWrite(PID_OUTPUT_PIN, INVERT_OUTPUT ? HIGH : LOW);
-  digitalWrite(HEATER_LED_PIN, LOW);
+  digitalWrite(HEATER_LED_PIN, HEATER_LED_INVERTED ? HIGH : LOW);
   
   pid_integral = 0.0;
   pid_last_error = 0.0;
@@ -189,7 +205,7 @@ void pid_update_ssr() {
     ssr_state = new_state;
     // INVERT_OUTPUT: HIGH signal turns load OFF, LOW turns load ON
     digitalWrite(PID_OUTPUT_PIN, ssr_state ? (INVERT_OUTPUT ? LOW : HIGH) : (INVERT_OUTPUT ? HIGH : LOW));
-    digitalWrite(HEATER_LED_PIN, ssr_state ? HIGH : LOW);
+    digitalWrite(HEATER_LED_PIN, (ssr_state != (HEATER_LED_INVERTED != 0)) ? HIGH : LOW);
   }
 }
 
